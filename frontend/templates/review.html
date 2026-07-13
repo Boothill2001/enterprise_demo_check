@@ -5,7 +5,7 @@
 <div class="page-header">
   <div>
     <div class="page-title">Human Review Queue</div>
-    <div class="page-subtitle">Approve or reject AI-proposed actions before execution</div>
+    <div class="page-subtitle">Approve or reject AI-proposed sensitive actions before execution</div>
   </div>
   <button class="btn btn-secondary btn-sm" onclick="loadApprovals()">
     <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
@@ -34,19 +34,21 @@ async function loadApprovals() {
     if (data.length === 0) {
       container.innerHTML = `
         <div style="text-align: center; padding: var(--space-2xl);">
-          <svg viewBox="0 0 24 24" width="40" height="40" stroke="var(--text-tertiary)" fill="none" stroke-width="1.2" style="margin: 0 auto var(--space-md);"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-          <div style="font-size: var(--text-lg); font-weight: 600; color: var(--text-secondary);">All clear</div>
-          <div class="text-sm text-secondary">No actions pending approval</div>
+          <div style="width:60px;height:60px;margin:0 auto var(--space-md);border-radius:50%;background:var(--success-bg);display:flex;align-items:center;justify-content:center;">
+            <svg viewBox="0 0 24 24" width="28" height="28" stroke="var(--success)" fill="none" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+          </div>
+          <div style="font-size: var(--text-lg); font-weight: 700; background: linear-gradient(135deg, var(--text-primary), var(--success)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">All Clear</div>
+          <div class="text-sm text-secondary" style="margin-top: var(--space-xs);">No actions pending approval. Run a sensitive action from the Playground to see items here.</div>
         </div>`;
       return;
     }
 
     container.innerHTML = data.map(item => `
-      <div class="card animate-in">
+      <div class="card animate-in" style="border-color: rgba(251,191,36,0.15);">
         <div class="card-header justify-between">
           <div class="flex items-center gap-sm">
             <span class="badge badge-${item.risk_level === 'high' ? 'error' : 'warning'}">${item.risk_level} risk</span>
-            <span class="mono text-xs">${item.approval_id}</span>
+            <span class="mono text-xs" style="color: var(--text-tertiary);">${item.approval_id}</span>
           </div>
           <span class="badge badge-pending">${item.status}</span>
         </div>
@@ -54,15 +56,15 @@ async function loadApprovals() {
           <div class="flex flex-col gap-md">
             <div>
               <div class="form-label">Original Query</div>
-              <div class="text-sm" style="margin-top: 2px;">${escapeHtml(item.query)}</div>
+              <div class="text-sm" style="margin-top: 4px; color: var(--text-primary);">${escapeHtml(item.query)}</div>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md);">
               <div>
                 <div class="form-label">User</div>
-                <div class="text-sm">${escapeHtml(item.user_id)} (${item.user_role})</div>
+                <div class="text-sm">${escapeHtml(item.user_id)} <span class="badge badge-accent">${item.user_role}</span></div>
               </div>
               <div>
-                <div class="form-label">Reason for Approval</div>
+                <div class="form-label">Reason</div>
                 <div class="text-sm">${escapeHtml(item.reason)}</div>
               </div>
             </div>
@@ -72,23 +74,19 @@ async function loadApprovals() {
             </div>
             ${item.evidence && item.evidence.length > 0 ? `
             <div>
-              <div class="form-label">Evidence</div>
+              <div class="form-label">Supporting Evidence</div>
               <pre class="step-json">${JSON.stringify(item.evidence, null, 2)}</pre>
             </div>` : ''}
-            <div style="display: flex; gap: var(--space-sm); justify-content: flex-end; padding-top: var(--space-sm); border-top: 1px solid var(--border-subtle);">
-              <button class="btn btn-danger btn-sm" onclick="rejectApproval('${item.approval_id}')">
-                Reject
-              </button>
-              <button class="btn btn-success" onclick="approveApproval('${item.approval_id}')">
-                Approve Action
-              </button>
+            <div style="display: flex; gap: var(--space-sm); justify-content: flex-end; padding-top: var(--space-md); border-top: 1px solid var(--border-subtle);">
+              <button class="btn btn-danger btn-sm" onclick="rejectApproval('${item.approval_id}')">Reject</button>
+              <button class="btn btn-success" onclick="approveApproval('${item.approval_id}')">Approve Action</button>
             </div>
           </div>
         </div>
       </div>
     `).join('');
   } catch(e) {
-    container.innerHTML = `<div class="text-sm" style="color: var(--status-error);">Failed to load: ${e.message}</div>`;
+    container.innerHTML = `<div class="text-sm" style="color: var(--error);">Failed to load: ${e.message}</div>`;
   }
 }
 

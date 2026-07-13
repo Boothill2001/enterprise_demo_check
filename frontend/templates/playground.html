@@ -5,7 +5,10 @@
 <div class="page-header">
   <div>
     <div class="page-title">Agent Playground</div>
-    <div class="page-subtitle">Run AI agent queries and inspect every execution step</div>
+    <div class="page-subtitle">Run AI agent queries and inspect every execution step in real-time</div>
+  </div>
+  <div class="flex items-center gap-sm">
+    <span class="badge badge-success" id="header-status">Ready</span>
   </div>
 </div>
 
@@ -13,7 +16,7 @@
   <!-- Stats Bar -->
   <div class="stats-row" id="run-stats" style="display:none">
     <div class="stat-tile">
-      <div class="stat-label">Trace ID</div>
+      <div class="stat-label">Run ID</div>
       <div class="stat-value accent text-sm mono" id="stat-trace" style="font-size: var(--text-sm)">—</div>
     </div>
     <div class="stat-tile">
@@ -29,8 +32,8 @@
       <div class="stat-value accent" id="stat-latency" style="font-size: var(--text-lg)">—</div>
     </div>
     <div class="stat-tile">
-      <div class="stat-label">Est. Cost</div>
-      <div class="stat-value" id="stat-cost" style="font-size: var(--text-lg)">—</div>
+      <div class="stat-label">Steps</div>
+      <div class="stat-value info" id="stat-steps" style="font-size: var(--text-lg)">—</div>
     </div>
     <div class="stat-tile">
       <div class="stat-label">Status</div>
@@ -39,24 +42,24 @@
   </div>
 
   <!-- Main layout: form + timeline -->
-  <div style="display:grid; grid-template-columns: 340px 1fr; gap: var(--space-xl); margin-top: var(--space-lg); align-items: start;">
+  <div style="display:grid; grid-template-columns: 360px 1fr; gap: var(--space-xl); margin-top: var(--space-lg); align-items: start;">
 
     <!-- Left: Query Form -->
-    <div class="card" style="position: sticky; top: var(--space-lg);">
+    <div class="card" style="position: sticky; top: 80px;">
       <div class="card-header">
         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        Run Agent
+        Configure & Run
       </div>
       <div class="card-body flex flex-col gap-md">
         <div class="form-group">
           <label class="form-label">Query</label>
           <textarea class="form-textarea" id="query-input" rows="3"
-            placeholder="Kiểm tra tại sao student Nguyen An không có update 7 ngày">Kiểm tra tại sao student Nguyen An không có update 7 ngày và đề xuất hành động</textarea>
+            placeholder="Enter your query...">Kiểm tra tại sao student Nguyen An không có update 7 ngày và đề xuất hành động</textarea>
         </div>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm);">
           <div class="form-group">
-            <label class="form-label">User Role</label>
+            <label class="form-label">Role</label>
             <select class="form-select" id="role-select">
               <option value="support">Support</option>
               <option value="mentor">Mentor</option>
@@ -85,27 +88,48 @@
           <label class="form-label">Failure Simulation</label>
           <select class="form-select" id="failure-select">
             <option value="none">None (normal flow)</option>
-            <option value="tool_timeout">Tool Timeout</option>
+            <option value="tool_timeout">Tool Timeout + Retry</option>
             <option value="permission_denied">Permission Denied</option>
             <option value="invalid_student">Invalid Student ID</option>
-            <option value="circuit_breaker">Circuit Breaker Open</option>
-            <option value="malformed_args">Malformed Tool Args</option>
+            <option value="circuit_breaker">Circuit Breaker</option>
+            <option value="malformed_args">Malformed Args</option>
           </select>
         </div>
 
-        <button class="btn btn-primary w-full" id="run-btn" onclick="runAgent()">
-          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <button class="btn btn-primary w-full" id="run-btn" onclick="runAgent()" style="padding: 12px 20px; font-size: var(--text-base);">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           Run Agent
         </button>
 
-        <!-- Quick scenario buttons -->
-        <div class="text-xs text-secondary" style="margin-top: var(--space-xs);">Quick scenarios:</div>
-        <div style="display: flex; flex-wrap: wrap; gap: 4px;">
-          <button class="btn btn-secondary btn-sm" onclick="loadScenario('investigation')">Progress Check</button>
-          <button class="btn btn-secondary btn-sm" onclick="loadScenario('lead_scoring')">Lead Scoring</button>
-          <button class="btn btn-secondary btn-sm" onclick="loadScenario('support_qa')">Support QA</button>
-          <button class="btn btn-secondary btn-sm" onclick="loadScenario('report')">Weekly Report</button>
-          <button class="btn btn-secondary btn-sm" onclick="loadScenario('action')">Send Message</button>
+        <!-- Scenario chips -->
+        <div style="margin-top: var(--space-xs);">
+          <div class="text-xs text-secondary" style="margin-bottom: 6px;">Quick Scenarios</div>
+          <div class="scenario-grid">
+            <button class="scenario-chip" onclick="loadScenario('investigation')">
+              <span class="scenario-icon">🔍</span>
+              <span>Progress Check</span>
+            </button>
+            <button class="scenario-chip" onclick="loadScenario('lead_scoring')">
+              <span class="scenario-icon">📊</span>
+              <span>Lead Scoring</span>
+            </button>
+            <button class="scenario-chip" onclick="loadScenario('support_qa')">
+              <span class="scenario-icon">🎯</span>
+              <span>Support QA</span>
+            </button>
+            <button class="scenario-chip" onclick="loadScenario('report')">
+              <span class="scenario-icon">📋</span>
+              <span>Weekly Report</span>
+            </button>
+            <button class="scenario-chip" onclick="loadScenario('action')">
+              <span class="scenario-icon">✉️</span>
+              <span>Send Message</span>
+            </button>
+            <button class="scenario-chip" onclick="loadScenario('permission_denied')">
+              <span class="scenario-icon">🚫</span>
+              <span>Permission Denied</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -113,13 +137,17 @@
     <!-- Right: Execution Timeline -->
     <div>
       <!-- Empty state -->
-      <div id="empty-state" class="card" style="padding: var(--space-2xl); text-align: center;">
-        <svg viewBox="0 0 24 24" width="40" height="40" stroke="var(--text-tertiary)" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto var(--space-md);">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-        <div style="font-size: var(--text-lg); font-weight: 600; color: var(--text-secondary);">Ready to run</div>
-        <div class="text-sm text-secondary" style="margin-top: var(--space-xs); max-width: 400px; margin-left: auto; margin-right: auto;">
-          Enter a query and click Run Agent. Each execution step will appear in real-time as the agent processes your request.
+      <div id="empty-state" class="empty-hero">
+        <div class="empty-orb"></div>
+        <div class="empty-title">Ready to Execute</div>
+        <div class="empty-desc">
+          Select a scenario or enter a custom query. Each pipeline step will stream in real-time with full input/output inspection.
+        </div>
+        <div class="empty-features">
+          <span class="empty-feature">10-Node Pipeline</span>
+          <span class="empty-feature">13 Tools</span>
+          <span class="empty-feature">HITL Approval</span>
+          <span class="empty-feature">4 RBAC Roles</span>
         </div>
       </div>
 
@@ -131,6 +159,104 @@
     </div>
   </div>
 </div>
+
+<style>
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .scenario-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+
+  .scenario-chip:hover {
+    background: var(--accent-muted);
+    border-color: rgba(99,102,241,0.3);
+    color: var(--accent-bright);
+    transform: translateY(-1px);
+  }
+
+  .scenario-icon { font-size: 14px; flex-shrink: 0; }
+
+  /* Empty state hero */
+  .empty-hero {
+    text-align: center;
+    padding: var(--space-2xl) var(--space-xl);
+    position: relative;
+  }
+
+  .empty-orb {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto var(--space-lg);
+    border-radius: 50%;
+    background: var(--gradient-1);
+    opacity: 0.15;
+    filter: blur(20px);
+    animation: orbPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes orbPulse {
+    0%, 100% { transform: scale(1); opacity: 0.15; }
+    50% { transform: scale(1.3); opacity: 0.25; }
+  }
+
+  .empty-title {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--text-primary), var(--accent-bright));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: var(--space-sm);
+  }
+
+  .empty-desc {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    max-width: 420px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  .empty-features {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+  }
+
+  .empty-feature {
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    background: var(--accent-muted);
+    color: var(--accent-bright);
+    border: 1px solid rgba(99,102,241,0.15);
+  }
+
+  /* Running animation for step cards */
+  .step-card.step-running {
+    animation: glowPulse 2s ease-in-out infinite;
+  }
+</style>
 {% endblock %}
 
 {% block scripts %}
@@ -155,6 +281,10 @@ const SCENARIOS = {
   action: {
     query: "Gửi tin nhắn cho phụ huynh student Nguyen An về tiến độ học tập",
     student_id: "STU001", role: "support", failure: "none"
+  },
+  permission_denied: {
+    query: "Gửi tin nhắn cho phụ huynh student Nguyen An",
+    student_id: "STU001", role: "support", failure: "permission_denied"
   }
 };
 
@@ -174,7 +304,11 @@ async function runAgent() {
 
   const btn = document.getElementById('run-btn');
   btn.disabled = true;
-  btn.innerHTML = '<div class="spinner"></div> Running...';
+  btn.innerHTML = '<div class="spinner"></div> Processing...';
+
+  const headerStatus = document.getElementById('header-status');
+  headerStatus.textContent = 'Running';
+  headerStatus.className = 'badge badge-info';
 
   const timeline = document.getElementById('timeline');
   const emptyState = document.getElementById('empty-state');
@@ -188,12 +322,11 @@ async function runAgent() {
   resultContainer.innerHTML = '';
   statsRow.style.display = '';
 
-  // Reset stats
   document.getElementById('stat-trace').textContent = '...';
   document.getElementById('stat-intent').textContent = '...';
   document.getElementById('stat-risk').textContent = '...';
   document.getElementById('stat-latency').textContent = '...';
-  document.getElementById('stat-cost').textContent = '...';
+  document.getElementById('stat-steps').textContent = '...';
   document.getElementById('stat-status').innerHTML = '<span class="badge badge-info">Running</span>';
 
   const payload = {
@@ -215,12 +348,14 @@ async function runAgent() {
     const data = await res.json();
 
     if (!res.ok) {
-      showError(data.detail || 'Request failed');
+      showError(data.detail || JSON.stringify(data));
+      headerStatus.textContent = 'Error';
+      headerStatus.className = 'badge badge-error';
       return;
     }
 
     // Update stats
-    document.getElementById('stat-trace').textContent = data.trace_id || '—';
+    document.getElementById('stat-trace').textContent = data.run_id || '—';
     document.getElementById('stat-intent').textContent = data.intent || '—';
 
     const risk = data.risk_level || '—';
@@ -229,7 +364,7 @@ async function runAgent() {
     riskEl.className = 'stat-value ' + (risk === 'high' ? 'error' : risk === 'medium' ? 'warning' : 'success');
 
     document.getElementById('stat-latency').textContent = (data.total_latency_ms || 0).toFixed(0) + 'ms';
-    document.getElementById('stat-cost').textContent = '$' + (data.estimated_cost_usd || 0).toFixed(4);
+    document.getElementById('stat-steps').textContent = (data.events ? data.events.length : 0);
 
     const statusBadge = data.status === 'completed' ? 'success' :
                         data.status === 'failed' ? 'error' :
@@ -237,22 +372,23 @@ async function runAgent() {
     document.getElementById('stat-status').innerHTML =
       `<span class="badge badge-${statusBadge}">${data.status}</span>`;
 
-    // Render step timeline
+    headerStatus.textContent = data.status === 'completed' ? 'Success' : data.status;
+    headerStatus.className = `badge badge-${statusBadge}`;
+
+    // Render step timeline with stagger animation
     if (data.events && data.events.length > 0) {
       data.events.forEach((event, i) => {
-        setTimeout(() => {
-          addStepCard(event, i + 1);
-        }, i * 120);
+        setTimeout(() => addStepCard(event, i + 1), i * 100);
       });
     }
 
-    // Show final result after timeline
-    const resultDelay = (data.events ? data.events.length : 0) * 120 + 200;
+    // Show final result
+    const resultDelay = (data.events ? data.events.length : 0) * 100 + 200;
     setTimeout(() => {
       if (data.final_answer) {
         resultContainer.innerHTML = `
           <div class="result-card animate-in">
-            <h3>Final Response</h3>
+            <h3>Agent Response</h3>
             <p>${escapeHtml(data.final_answer)}</p>
           </div>`;
         resultContainer.classList.remove('hidden');
@@ -260,10 +396,10 @@ async function runAgent() {
 
       if (data.approval_required && data.approval_id) {
         resultContainer.innerHTML += `
-          <div class="card animate-in" style="margin-top: var(--space-md); border-color: var(--status-warning);">
-            <div class="card-body flex items-center gap-md">
+          <div class="card animate-in" style="margin-top: var(--space-md); border-color: rgba(251,191,36,0.3);">
+            <div class="card-body flex items-center gap-md" style="flex-wrap: wrap;">
               <span class="badge badge-warning">Pending Approval</span>
-              <span class="text-sm">Action requires human approval</span>
+              <span class="text-sm text-secondary">This action requires human review before execution</span>
               <div style="margin-left: auto; display: flex; gap: var(--space-sm);">
                 <button class="btn btn-success btn-sm" onclick="approveAction('${data.approval_id}')">Approve</button>
                 <button class="btn btn-danger btn-sm" onclick="rejectAction('${data.approval_id}')">Reject</button>
@@ -275,10 +411,12 @@ async function runAgent() {
 
   } catch(e) {
     showError(e.message);
+    headerStatus.textContent = 'Error';
+    headerStatus.className = 'badge badge-error';
   } finally {
     isRunning = false;
     btn.disabled = false;
-    btn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Agent`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Agent`;
   }
 }
 
@@ -291,36 +429,50 @@ function addStepCard(event, num) {
   const inputJson = JSON.stringify(event.input || event.input_data || {}, null, 2);
   const outputJson = JSON.stringify(event.output || event.output_data || {}, null, 2);
 
+  const statusIcon = event.status === 'completed' ? '✓' :
+                     event.status === 'failed' ? '✗' :
+                     event.status === 'waiting_approval' ? '⏸' : '→';
+
   const card = document.createElement('div');
   card.className = `step-card ${statusClass} animate-in`;
+  card.style.animationDelay = '0ms';
   card.innerHTML = `
     <div class="step-header" onclick="this.parentElement.classList.toggle('expanded')">
-      <div class="step-number">${num}</div>
+      <div class="step-number">${statusIcon}</div>
       <div class="step-name">${escapeHtml(event.step_name || event.step_id)}</div>
       ${event.error ? '<span class="badge badge-error">Error</span>' : ''}
-      <div class="step-latency">${(event.latency_ms || 0).toFixed(0)}ms</div>
+      ${event.retry_count > 0 ? `<span class="badge badge-warning">Retry ${event.retry_count}</span>` : ''}
+      <div class="step-latency">${(event.latency_ms || 0).toFixed(1)}ms</div>
       <svg class="step-expand-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
     <div class="step-details">
       ${event.explanation ? `<div class="step-explanation">${escapeHtml(event.explanation)}</div>` : ''}
-      ${event.error ? `<div class="step-explanation" style="color:var(--status-error);">Error: ${escapeHtml(event.error)}</div>` : ''}
-      ${event.retry_count > 0 ? `<div class="text-xs" style="color:var(--status-warning);">Retries: ${event.retry_count}</div>` : ''}
+      ${event.error ? `<div class="step-explanation" style="color:var(--error);">Error: ${escapeHtml(event.error)}</div>` : ''}
       <div class="json-label">Input</div>
-      <pre class="step-json">${escapeHtml(inputJson)}</pre>
+      <pre class="step-json">${syntaxHighlight(inputJson)}</pre>
       <div class="json-label">Output</div>
-      <pre class="step-json">${escapeHtml(outputJson)}</pre>
+      <pre class="step-json">${syntaxHighlight(outputJson)}</pre>
     </div>`;
   timeline.appendChild(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+function syntaxHighlight(json) {
+  return escapeHtml(json)
+    .replace(/"([^"]+)":/g, '<span style="color:#818CF8">"$1"</span>:')
+    .replace(/: "([^"]+)"/g, ': <span style="color:#34D399">"$1"</span>')
+    .replace(/: (\d+\.?\d*)/g, ': <span style="color:#FBBF24">$1</span>')
+    .replace(/: (true|false)/g, ': <span style="color:#F87171">$1</span>')
+    .replace(/: (null)/g, ': <span style="color:#6B7280">$1</span>');
+}
+
 function showError(msg) {
   const resultContainer = document.getElementById('result-container');
   resultContainer.innerHTML = `
-    <div class="card animate-in" style="border-color: var(--status-error);">
+    <div class="card animate-in" style="border-color: rgba(248,113,113,0.3);">
       <div class="card-body">
-        <div style="color: var(--status-error); font-weight: 600;">Error</div>
-        <div class="text-sm text-secondary" style="margin-top: var(--space-xs);">${escapeHtml(msg)}</div>
+        <div style="color: var(--error); font-weight: 700; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.05em;">Error</div>
+        <div class="text-sm text-secondary" style="margin-top: var(--space-sm); line-height: 1.6;">${escapeHtml(msg)}</div>
       </div>
     </div>`;
   resultContainer.classList.remove('hidden');
@@ -329,18 +481,12 @@ function showError(msg) {
 
 async function approveAction(approvalId) {
   const res = await fetch(`/api/approvals/${approvalId}/approve`, { method: 'POST' });
-  if (res.ok) {
-    alert('Action approved!');
-    location.reload();
-  }
+  if (res.ok) { alert('Action approved!'); location.reload(); }
 }
 
 async function rejectAction(approvalId) {
   const res = await fetch(`/api/approvals/${approvalId}/reject`, { method: 'POST' });
-  if (res.ok) {
-    alert('Action rejected.');
-    location.reload();
-  }
+  if (res.ok) { alert('Action rejected.'); location.reload(); }
 }
 
 function escapeHtml(str) {

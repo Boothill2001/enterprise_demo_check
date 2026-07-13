@@ -38,12 +38,17 @@ async def run_agent(request: AgentRequest) -> AgentResponse:
     trace_id = f"trace_{uuid.uuid4().hex[:12]}"
     start_time = time.time()
 
-    # Phase 2 sẽ thay thế mock này bằng LangGraph thật
     from app.agent.graph import run_agent_graph
     result = await run_agent_graph(request, run_id, trace_id)
 
     total_latency = (time.time() - start_time) * 1000
     result.total_latency_ms = round(total_latency, 2)
+
+    from app.monitoring.metrics import metrics_collector as mc
+    error_type = None
+    if result.status == "failed":
+        error_type = "pipeline_error"
+    mc.record_run(total_latency, result.status, error_type)
 
     return result
 
@@ -110,8 +115,8 @@ async def reject_action(approval_id: str, reason: str = "") -> dict[str, Any]:
 @router.get("/metrics", response_model=MetricsSummary)
 async def get_metrics():
     """Trả về metrics tổng hợp cho monitoring dashboard."""
-    from app.monitoring.metrics import get_summary
-    return get_summary()
+    from app.monitoring.metrics import metrics_collector as mc
+    return mc.get_summary()
 
 
 @router.get("/runs")

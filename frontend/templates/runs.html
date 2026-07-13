@@ -4,8 +4,8 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <div class="page-title">Runs &amp; Audit</div>
-    <div class="page-subtitle">View past agent runs, audit logs, and monitoring metrics</div>
+    <div class="page-title">Runs &amp; Monitoring</div>
+    <div class="page-subtitle">Metrics dashboard, run history, and audit trail</div>
   </div>
   <button class="btn btn-secondary btn-sm" onclick="loadData()">
     <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
@@ -21,7 +21,7 @@
     <div class="stat-tile"><div class="stat-label">Avg Latency</div><div class="stat-value accent" id="m-latency">—</div></div>
     <div class="stat-tile"><div class="stat-label">P95 Latency</div><div class="stat-value warning" id="m-p95">—</div></div>
     <div class="stat-tile"><div class="stat-label">Error Rate</div><div class="stat-value error" id="m-error">—</div></div>
-    <div class="stat-tile"><div class="stat-label">Approval Rate</div><div class="stat-value info" id="m-approval">—</div></div>
+    <div class="stat-tile"><div class="stat-label">Tool Success</div><div class="stat-value info" id="m-tools">—</div></div>
   </div>
 
   <!-- Runs table -->
@@ -41,13 +41,12 @@
             <th>Risk</th>
             <th>Status</th>
             <th>Latency</th>
-            <th>Cost</th>
             <th>Time</th>
             <th></th>
           </tr>
         </thead>
         <tbody id="runs-tbody">
-          <tr><td colspan="10" style="text-align: center; padding: var(--space-xl); color: var(--text-tertiary);">Loading runs...</td></tr>
+          <tr><td colspan="9" style="text-align: center; padding: var(--space-xl); color: var(--text-tertiary);">Loading...</td></tr>
         </tbody>
       </table>
     </div>
@@ -68,21 +67,18 @@
 
 {% block scripts %}
 <script>
-async function loadData() {
-  loadMetrics();
-  loadRuns();
-}
+async function loadData() { loadMetrics(); loadRuns(); }
 
 async function loadMetrics() {
   try {
     const res = await fetch('/api/metrics');
     const m = await res.json();
     document.getElementById('m-total').textContent = m.total_runs;
-    document.getElementById('m-success').textContent = (m.success_rate * 100).toFixed(1) + '%';
-    document.getElementById('m-latency').textContent = m.avg_latency_ms.toFixed(0) + 'ms';
-    document.getElementById('m-p95').textContent = m.p50_latency_ms.toFixed(0) + 'ms';
-    document.getElementById('m-error').textContent = (m.error_rate * 100).toFixed(1) + '%';
-    document.getElementById('m-approval').textContent = (m.approval_rate * 100).toFixed(1) + '%';
+    document.getElementById('m-success').textContent = m.total_runs > 0 ? (m.success_rate * 100).toFixed(1) + '%' : '—';
+    document.getElementById('m-latency').textContent = m.total_runs > 0 ? m.avg_latency_ms.toFixed(0) + 'ms' : '—';
+    document.getElementById('m-p95').textContent = m.total_runs > 0 ? m.p95_latency_ms.toFixed(0) + 'ms' : '—';
+    document.getElementById('m-error').textContent = m.total_runs > 0 ? (m.error_rate * 100).toFixed(1) + '%' : '—';
+    document.getElementById('m-tools').textContent = m.tool_success_rate > 0 ? (m.tool_success_rate * 100).toFixed(1) + '%' : '—';
   } catch(e) {}
 }
 
@@ -92,7 +88,7 @@ async function loadRuns() {
     const res = await fetch('/api/runs');
     const runs = await res.json();
     if (runs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:var(--space-xl);color:var(--text-tertiary);">No runs yet. Go to Playground to run the agent.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:var(--space-xl);color:var(--text-tertiary);">No runs yet. Go to Playground to run the agent.</td></tr>';
       return;
     }
     tbody.innerHTML = runs.map(r => {
@@ -106,34 +102,33 @@ async function loadRuns() {
         <td><span class="badge badge-${riskBadge}">${r.risk_level || '—'}</span></td>
         <td><span class="badge badge-${statusBadge}">${r.status}</span></td>
         <td class="mono">${(r.total_latency_ms || 0).toFixed(0)}ms</td>
-        <td class="mono">$${(r.estimated_cost_usd || 0).toFixed(4)}</td>
         <td class="text-xs text-secondary">${r.created_at || '—'}</td>
-        <td><button class="btn btn-secondary btn-sm" onclick="showDetail('${r.run_id}')">Detail</button></td>
+        <td><button class="btn btn-secondary btn-sm" onclick="showDetail('${r.run_id}')">View</button></td>
       </tr>`;
     }).join('');
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="10" style="color:var(--status-error);">Failed to load runs</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="color:var(--error);">Failed to load runs</td></tr>`;
   }
 }
 
 async function showDetail(runId) {
   document.getElementById('detail-modal').classList.remove('hidden');
   const body = document.getElementById('modal-body');
-  body.innerHTML = 'Loading...';
+  body.innerHTML = '<div style="text-align:center;padding:var(--space-xl);"><div class="spinner" style="margin:0 auto;"></div></div>';
   try {
     const res = await fetch(`/api/runs/${runId}`);
     const detail = await res.json();
     body.innerHTML = `
       <div class="flex flex-col gap-md">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap: var(--space-md);">
-          <div><span class="form-label">Run ID</span><div class="mono text-sm">${detail.run_id}</div></div>
-          <div><span class="form-label">Trace ID</span><div class="mono text-sm">${detail.trace_id || '—'}</div></div>
-          <div><span class="form-label">Query</span><div class="text-sm">${escapeHtml(detail.query)}</div></div>
-          <div><span class="form-label">Status</span><div><span class="badge badge-${detail.status==='completed'?'success':'error'}">${detail.status}</span></div></div>
+          <div><span class="form-label">Run ID</span><div class="mono text-sm" style="margin-top:4px;">${detail.run_id}</div></div>
+          <div><span class="form-label">Trace ID</span><div class="mono text-sm" style="margin-top:4px;">${detail.trace_id || '—'}</div></div>
+          <div><span class="form-label">Query</span><div class="text-sm" style="margin-top:4px;">${escapeHtml(detail.query)}</div></div>
+          <div><span class="form-label">Status</span><div style="margin-top:4px;"><span class="badge badge-${detail.status==='completed'?'success':'error'}">${detail.status}</span></div></div>
         </div>
         <div>
           <span class="form-label">Final Answer</span>
-          <div class="text-sm" style="margin-top:4px; line-height:1.6;">${escapeHtml(detail.final_answer)}</div>
+          <div class="text-sm" style="margin-top:6px; line-height:1.7;">${escapeHtml(detail.final_answer)}</div>
         </div>
         <div>
           <span class="form-label">Full Audit Log</span>
@@ -141,13 +136,11 @@ async function showDetail(runId) {
         </div>
       </div>`;
   } catch(e) {
-    body.innerHTML = `<div style="color:var(--status-error);">Failed to load detail: ${e.message}</div>`;
+    body.innerHTML = `<div style="color:var(--error);">Failed to load: ${e.message}</div>`;
   }
 }
 
-function closeModal() {
-  document.getElementById('detail-modal').classList.add('hidden');
-}
+function closeModal() { document.getElementById('detail-modal').classList.add('hidden'); }
 
 function escapeHtml(str) {
   if (!str) return '';

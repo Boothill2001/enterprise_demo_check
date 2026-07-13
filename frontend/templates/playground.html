@@ -199,9 +199,13 @@
     align-items: start;
   }
 
-  .pg-sidebar { min-width: 0; }
+  .pg-sidebar { min-width: 0; overflow: hidden; }
   .pg-main { min-width: 0; }
   .pg-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+  .pg-sidebar .form-input,
+  .pg-sidebar .form-select,
+  .pg-sidebar .form-textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+  .pg-sidebar .card-body { overflow: hidden; }
   .pg-run-btn { padding: 13px 20px !important; font-size: var(--text-base) !important; }
 
   /* Stats with icons */

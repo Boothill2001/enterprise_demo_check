@@ -1,0 +1,21 @@
+/* Additional animations and overrides */
+
+/* Pulse for running steps */
+@keyframes pulse-border {
+  0%, 100% { border-left-color: var(--accent); }
+  50% { border-left-color: transparent; }
+}
+
+.step-running {
+  animation: pulse-border 1.5s ease-in-out infinite;
+}
+
+/* Smooth JSON expand */
+.step-details {
+  animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; max-height: 0; }
+  to { opacity: 1; max-height: 1000px; }
+}

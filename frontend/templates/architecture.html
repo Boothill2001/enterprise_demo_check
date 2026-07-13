@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% set active_page = "architecture" %}
+
+{% block head %}
+<style>
+  .arch-canvas {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .arch-layer {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    background: var(--bg-card);
+  }
+
+  .arch-layer-label {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-bottom: var(--space-md);
+  }
+
+  .arch-nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    justify-content: center;
+  }
+
+  .arch-node {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm) var(--space-md);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    min-width: 120px;
+  }
+
+  .arch-node:hover, .arch-node.selected {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  .arch-node .node-icon {
+    font-size: var(--text-lg);
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .arch-arrow {
+    text-align: center;
+    color: var(--text-tertiary);
+    font-size: var(--text-lg);
+    line-height: 1;
+  }
+
+  .arch-detail {
+    background: var(--bg-card);
+    border: 1px solid var(--accent-muted);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    margin-top: var(--space-lg);
+  }
+
+  .arch-detail h3 {
+    color: var(--accent);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    margin-bottom: var(--space-md);
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-md);
+  }
+
+  .detail-section {
+    background: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    padding: var(--space-md);
+  }
+
+  .detail-section h4 {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    margin-bottom: var(--space-xs);
+  }
+
+  @media (max-width: 600px) {
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Architecture Explorer</div>
+    <div class="page-subtitle">Click any component to learn what it does, why it exists, and how to debug it</div>
+  </div>
+</div>
+
+<div class="page-body">
+  <div class="arch-canvas">
+    <!-- Layer 1: Frontend -->
+    <div class="arch-layer">
+      <div class="arch-layer-label">Frontend Layer</div>
+      <div class="arch-nodes">
+        <div class="arch-node" onclick="showDetail('frontend')">
+          <span class="node-icon">🖥️</span>
+          Web UI
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-arrow">▼</div>
+
+    <!-- Layer 2: API -->
+    <div class="arch-layer">
+      <div class="arch-layer-label">API Layer — FastAPI</div>
+      <div class="arch-nodes">
+        <div class="arch-node" onclick="showDetail('pydantic')">
+          <span class="node-icon">✅</span>
+          Pydantic Validate
+        </div>
+        <div class="arch-node" onclick="showDetail('permission')">
+          <span class="node-icon">🔒</span>
+          Permission Check
+        </div>
+        <div class="arch-node" onclick="showDetail('webhook_in')">
+          <span class="node-icon">📥</span>
+          Webhook Receiver
+        </div>
+        <div class="arch-node" onclick="showDetail('health')">
+          <span class="node-icon">💚</span>
+          Health Check
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-arrow">▼</div>
+
+    <!-- Layer 3: Agent -->
+    <div class="arch-layer">
+      <div class="arch-layer-label">Agent Layer — LangGraph</div>
+      <div class="arch-nodes">
+        <div class="arch-node" onclick="showDetail('classify_intent')">
+          <span class="node-icon">🎯</span>
+          Classify Intent
+        </div>
+        <div class="arch-node" onclick="showDetail('classify_risk')">
+          <span class="node-icon">⚠️</span>
+          Classify Risk
+        </div>
+        <div class="arch-node" onclick="showDetail('create_plan')">
+          <span class="node-icon">📋</span>
+          Create Plan
+        </div>
+        <div class="arch-node" onclick="showDetail('execute_tools')">
+          <span class="node-icon">🔧</span>
+          Execute Tools
+        </div>
+        <div class="arch-node" onclick="showDetail('decision_gate')">
+          <span class="node-icon">🚦</span>
+          Decision Gate
+        </div>
+        <div class="arch-node" onclick="showDetail('hitl')">
+          <span class="node-icon">👤</span>
+          HITL Approval
+        </div>
+        <div class="arch-node" onclick="showDetail('generate_response')">
+          <span class="node-icon">💬</span>
+          Generate Response
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-arrow">▼</div>
+
+    <!-- Layer 4: Tools -->
+    <div class="arch-layer">
+      <div class="arch-layer-label">Tools Layer — Mock External Services</div>
+      <div class="arch-nodes">
+        <div class="arch-node" onclick="showDetail('tool_student')">Student Data</div>
+        <div class="arch-node" onclick="showDetail('tool_mentor')">Mentor Data</div>
+        <div class="arch-node" onclick="showDetail('tool_lead')">Lead Scoring</div>
+        <div class="arch-node" onclick="showDetail('tool_qa')">Support QA</div>
+        <div class="arch-node" onclick="showDetail('tool_report')">Reporting</div>
+        <div class="arch-node" onclick="showDetail('tool_crm')">CRM Sync</div>
+        <div class="arch-node" onclick="showDetail('tool_action')">Actions</div>
+      </div>
+    </div>
+
+    <div class="arch-arrow">▼</div>
+
+    <!-- Layer 5: Infrastructure -->
+    <div class="arch-layer">
+      <div class="arch-layer-label">Infrastructure Layer</div>
+      <div class="arch-nodes">
+        <div class="arch-node" onclick="showDetail('audit')">
+          <span class="node-icon">📝</span>
+          Audit Log
+        </div>
+        <div class="arch-node" onclick="showDetail('monitoring')">
+          <span class="node-icon">📊</span>
+          Monitoring
+        </div>
+        <div class="arch-node" onclick="showDetail('circuit_breaker')">
+          <span class="node-icon">⚡</span>
+          Circuit Breaker
+        </div>
+        <div class="arch-node" onclick="showDetail('retry')">
+          <span class="node-icon">🔄</span>
+          Retry Logic
+        </div>
+        <div class="arch-node" onclick="showDetail('webhook_out')">
+          <span class="node-icon">📤</span>
+          Webhook Sender
+        </div>
+        <div class="arch-node" onclick="showDetail('feedback')">
+          <span class="node-icon">🔁</span>
+          Feedback Loop
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail panel -->
+  <div id="detail-panel" class="arch-detail hidden">
+    <h3 id="detail-title">—</h3>
+    <div id="detail-content"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COMPONENTS = {
+  frontend: {
+    title: "Web UI (HTML + TailwindCSS + Alpine.js)",
+    what: "Giao diện người dùng — nơi user nhập query, xem kết quả real-time, approve/reject actions.",
+    why: "User cần 1 giao diện trực quan để tương tác với AI agent. Không phải ai cũng biết dùng API.",
+    input: "User clicks, form inputs",
+    output: "HTTP requests to FastAPI backend",
+    interview: "Tại sao serve frontend từ FastAPI thay vì dùng React/Next.js riêng? → Đơn giản hóa deployment (1 container thay vì 2), phù hợp cho internal tools.",
+    file: "frontend/templates/*.html",
+    failure: "JavaScript error, network failure → Hiển thị error message, retry button"
+  },
+  pydantic: {
+    title: "Pydantic Validation",
+    what: "Validate MỌI data đi vào hệ thống. Kiểm tra type, format, giá trị cho phép.",
+    why: "Fail fast principle — bắt lỗi NGAY tại cửa vào thay vì để lỗi lan sâu vào system.",
+    input: '{"query": "...", "user_role": "support", "student_id": "STU001"}',
+    output: "Valid AgentRequest object HOẶC 422 error với chi tiết field nào sai",
+    interview: "Tại sao validate ở API layer thay vì để agent tự xử lý? → Tiết kiệm compute (không cần khởi tạo agent cho request sai), error message rõ ràng cho user.",
+    file: "app/schemas/request.py",
+    failure: "Missing field, wrong type, invalid enum → 422 Unprocessable Entity"
+  },
+  permission: {
+    title: "Permission Check",
+    what: "Kiểm tra user có quyền thực hiện action này không TRƯỚC KHI truy cập data.",
+    why: "Security — không cho phép support agent xem data của org khác, mentor chỉ xem student được assign.",
+    input: '{"user_role": "support", "user_id": "user_001", "tool": "get_student_profile", "student_id": "STU001"}',
+    output: '{"allowed": true, "reason": "support can read student profiles in own org"}',
+    interview: "Tại sao check permission TRƯỚC retrieval thay vì sau? → Nếu check sau, data đã bị đọc rồi. Pre-retrieval check = zero data exposure khi unauthorized.",
+    file: "app/permissions/checker.py",
+    failure: "Unauthorized → Trả về 403, agent KHÔNG được tiếp tục"
+  },
+  classify_intent: {
+    title: "Classify Intent",
+    what: "Phân loại query của user thuộc loại nào: investigation, lead_scoring, support_qa, report, action.",
+    why: "Mỗi intent cần tools khác nhau, risk level khác nhau, approval rules khác nhau.",
+    input: '{"query": "Kiểm tra tại sao student Nguyen An không có update 7 ngày"}',
+    output: '{"intent": "investigation"}',
+    interview: "Dùng keyword matching hay LLM để classify? → Mock mode dùng keywords (deterministic, free). Production dùng LLM classifier hoặc fine-tuned model.",
+    file: "app/agent/nodes/classify_intent.py",
+    failure: "Unrecognized intent → default to 'investigation' (safe fallback)"
+  },
+  classify_risk: {
+    title: "Classify Risk",
+    what: "Đánh giá mức độ rủi ro của request: low, medium, high.",
+    why: "Risk level quyết định có cần human approval không. High risk = luôn cần approval.",
+    input: '{"intent": "action", "query": "send message to parent"}',
+    output: '{"risk_level": "high", "reason": "action intent involves external communication"}',
+    interview: "Risk classification based on gì? → Intent type + action type + data sensitivity. Action intents (send, update, delete) luôn high risk.",
+    file: "app/agent/nodes/classify_risk.py",
+    failure: "Unknown risk → default to 'high' (safe by default)"
+  },
+  create_plan: {
+    title: "Create Plan",
+    what: "Agent lên kế hoạch gọi tools nào, theo thứ tự nào.",
+    why: "Structured planning > ad-hoc tool calling. Agent biết trước cần gì, tránh gọi tool thừa.",
+    input: '{"intent": "investigation", "student_id": "STU001"}',
+    output: '{"plan": [{"tool": "get_student_profile", "args": {"student_id": "STU001"}}, {"tool": "get_progress_history", ...}]}',
+    interview: "Tại sao plan trước rồi mới execute? → Observable (log được plan), debuggable (biết agent định làm gì), controllable (có thể modify plan trước khi execute).",
+    file: "app/agent/nodes/create_plan.py",
+    failure: "Empty plan → generate_response with 'insufficient information' message"
+  },
+  execute_tools: {
+    title: "Execute Tools (Function Calling)",
+    what: "Gọi từng tool theo plan, thu thập kết quả. Đây chính là 'function calling' trên CV.",
+    why: "Agent không tự biết data — phải gọi tools (functions) để lấy thông tin từ external systems.",
+    input: '{"tool": "get_student_profile", "args": {"student_id": "STU001"}}',
+    output: '{"student": {"name": "Nguyen An", "status": "active", "last_active": "2024-04-01"}}',
+    interview: "Function calling là gì? → Agent output structured JSON chỉ định function name + arguments. System thực thi function đó và trả kết quả cho agent. Agent KHÔNG trực tiếp chạy code.",
+    file: "app/agent/nodes/execute_tools.py + app/tools/registry.py",
+    failure: "Tool timeout → retry with backoff. Tool not found → skip + log error. Circuit breaker open → fallback response."
+  },
+  decision_gate: {
+    title: "Decision Gate",
+    what: "Quyết định: action này có cần human approval không?",
+    why: "Sensitive actions (gửi message, thay đổi status) PHẢI có human review. Read-only actions thì không cần.",
+    input: '{"intent": "action", "risk_level": "high", "proposed_action": {"tool": "send_parent_message"}}',
+    output: '{"needs_approval": true, "reason": "high-risk action requires human approval"}',
+    interview: "Tại sao cần decision gate thay vì luôn approve hoặc luôn block? → Flexibility. Low-risk reads không cần approval (nhanh). High-risk actions cần review (safe).",
+    file: "app/agent/nodes/decision_gate.py",
+    failure: "Gate logic error → default to 'needs_approval = true' (safe by default)"
+  },
+  hitl: {
+    title: "Human-in-the-Loop Approval",
+    what: "DỪNG agent, chờ human approve/reject. Agent KHÔNG thể bypass bước này.",
+    why: "Production safety — AI đề xuất, HUMAN quyết định. Tránh AI tự gửi message sai / update data sai.",
+    input: '{"proposed_action": "send_parent_message", "evidence": [...], "risk_level": "high"}',
+    output: '{"approval_status": "approved"} hoặc {"approval_status": "rejected"}',
+    interview: "Làm sao đảm bảo agent không bypass approval? → Approval gate là 1 node trong graph. Không có edge đi thẳng từ decision_gate → execute_action. Phải qua wait_for_approval. Idempotency: approve 2 lần = approve 1 lần.",
+    file: "app/hitl/approval.py + app/agent/nodes/wait_for_approval.py",
+    failure: "Approval timeout → reject by default. Double-click → idempotency check blocks duplicate."
+  },
+  generate_response: {
+    title: "Generate Response",
+    what: "Tổng hợp tất cả evidence + action results → tạo câu trả lời cuối cho user.",
+    why: "User cần 1 câu trả lời rõ ràng, có dẫn chứng, không phải raw data từ tools.",
+    input: '{"evidence": [...], "action_result": {...}, "intent": "investigation"}',
+    output: '{"final_answer": "Student Nguyen An inactive 12 days. Churn risk: HIGH (0.78). Recommend: contact mentor immediately."}',
+    interview: "Response có citation không? → Có. Mỗi claim trong response đều reference evidence cụ thể (từ tool nào, data gì).",
+    file: "app/agent/nodes/generate_response.py",
+    failure: "Generation failure → fallback response (app/resilience/fallback.py)"
+  },
+  tool_student: { title: "Student Tools", what: "get_student_profile, get_progress_history, get_churn_risk — lấy thông tin học viên.", why: "Agent cần data thực để phân tích. Mock data simulate CRM/LMS thật.", input: '{"student_id": "STU001"}', output: '{"name": "Nguyen An", "risk_score": 0.78, ...}', interview: "Churn risk tính như thế nào? → Weighted formula: days_inactive (0.3) + attendance_rate (0.25) + avg_grade (0.2) + payment_status (0.25).", file: "app/tools/student.py", failure: "Student not found → ToolExecutionError" },
+  tool_mentor: { title: "Mentor Tools", what: "get_mentor_workload — kiểm tra mentor có quá tải không.", why: "Nếu mentor quá tải → không thể assign thêm student → cần escalate.", input: '{"mentor_id": "MEN001"}', output: '{"current_students": 12, "max_students": 15, "workload_pct": 80}', interview: "Mentor workload ảnh hưởng decision thế nào? → Nếu >90% → recommend reassign student.", file: "app/tools/mentor.py", failure: "Mentor not found → skip, log warning" },
+  tool_lead: { title: "Lead Scoring Tools", what: "get_lead_inquiry_data, score_lead — chấm điểm lead dựa trên weighted criteria.", why: "Tự động hóa lead qualification → sales team focus vào leads có potential cao nhất.", input: '{"lead_id": "LEAD001"}', output: '{"score": 82, "grade": "A", "reasoning": [...]}', interview: "Scoring formula? → Weighted: interest (0.3) + response_time (0.2) + budget (0.2) + education (0.15) + source (0.15).", file: "app/tools/lead_scoring.py", failure: "Lead not found → error response" },
+  tool_qa: { title: "Support QA Tools", what: "get_support_ticket, get_call_transcript, score_support_quality — đánh giá chất lượng support.", why: "Automated QA → đánh giá 100% tickets thay vì manual review 5-10%.", input: '{"ticket_id": "T001"}', output: '{"overall_score": 7.5, "rubric": {"greeting": 8, "resolution": 7, ...}}', interview: "QA rubric gồm gì? → Greeting, resolution, response_time, empathy. Mỗi criteria 1-10.", file: "app/tools/support_qa.py", failure: "Ticket not found → error response" },
+  tool_report: { title: "Reporting Tools", what: "get_weekly_metrics, generate_ops_report — tự động tạo báo cáo.", why: "Tiết kiệm 2-3h/tuần cho ops team. Report consistent, không miss data.", input: '{"team": "support"}', output: '{"summary": "...", "key_metrics": {...}, "anomalies": [...]}', interview: "Report có sections gì? → Summary, key_metrics, anomalies, recommendations, action_items.", file: "app/tools/reporting.py", failure: "Metrics unavailable → partial report with warning" },
+  tool_crm: { title: "CRM Integration", what: "sync_to_crm, get_crm_record — đồng bộ data với CRM.", why: "Khi agent update student status → CRM phải biết. Tránh data inconsistency.", input: '{"entity_type": "student", "entity_id": "STU001", "data": {"status": "at_risk"}}', output: '{"synced": true, "crm_id": "CRM_STU001"}', interview: "Integration pattern nào? → Webhook-based: event xảy ra → fire webhook → CRM receives update. Async, loosely coupled.", file: "app/tools/crm.py + app/webhooks/sender.py", failure: "CRM unavailable → queue for retry, continue without sync" },
+  tool_action: { title: "Action Tools (Sensitive)", what: "create_followup_task, send_parent_message, update_student_status — thay đổi data/gửi message.", why: "Đây là tools 'nhạy cảm' — LUÔN cần human approval trước khi execute.", input: '{"student_id": "STU001", "message": "Kính gửi phụ huynh..."}', output: '{"sent": true, "message_id": "MSG001"}', interview: "Tại sao action tools tách riêng? → Risk classification. Read-only tools: tự do gọi. Action tools: phải qua approval gate.", file: "app/tools/actions.py", failure: "Action failed → rollback, notify user" },
+  audit: { title: "Audit Log (SQLite)", what: "Ghi lại MỌI THỨ: ai làm gì, lúc nào, kết quả sao.", why: "Compliance + debugging. Nếu có incident → trace lại exactly what happened.", input: "Every agent event", output: "Row in audit_logs table", interview: "Audit log khác logging thế nào? → Logging cho devs (debug). Audit cho compliance/security (who did what when). Audit KHÔNG ĐƯỢC xóa.", file: "app/audit/db.py", failure: "DB write fails → log to file as fallback" },
+  monitoring: { title: "Monitoring & Metrics", what: "Thu thập: success rate, latency p50/p95, error rate, tool accuracy, approval rate.", why: "Không có monitoring = lái xe bịt mắt. Biết hệ thống healthy không, latency bất thường không.", input: "Every completed run", output: '{"success_rate": 0.95, "p95_latency_ms": 850, ...}', interview: "Tại sao p95 thay vì average? → Average bị outlier ảnh hưởng. p95 cho thấy 95% users experience gì.", file: "app/monitoring/metrics.py", failure: "Metrics collection is fire-and-forget, never blocks main flow" },
+  circuit_breaker: { title: "Circuit Breaker", what: "Cầu dao tự ngắt — khi service fail liên tục → ngắt, trả fallback, thử lại sau.", why: "Tránh cascading failure. Service chết → mọi request chờ timeout → toàn system chậm. CB → detect nhanh, trả fallback ngay.", input: "Tool call result (success/failure)", output: "State: CLOSED → OPEN → HALF_OPEN → CLOSED", interview: "3 states? → CLOSED (bình thường), OPEN (block all, trả fallback), HALF_OPEN (thử 1 request, nếu OK → CLOSED).", file: "app/resilience/circuit_breaker.py", failure: "CB itself never fails — it's a safety mechanism" },
+  retry: { title: "Retry with Exponential Backoff", what: "Tự động retry khi tool fail. Mỗi lần retry chờ lâu hơn: 1s → 2s → 4s.", why: "Network glitches, transient errors thường tự heal. Retry = higher success rate.", input: "Failed tool call", output: "Retry attempt with increasing delay", interview: "Tại sao exponential thay vì retry ngay? → Server đang quá tải + retry ngay = thêm quá tải. Backoff cho server thời gian recover. Jitter = random delay nhỏ tránh thundering herd.", file: "app/resilience/retry.py", failure: "Max retries exceeded → propagate error to circuit breaker" },
+  webhook_in: { title: "Webhook Receiver", what: "Nhận thông báo từ hệ thống bên ngoài (CRM, payment system, etc.).", why: "External systems cần thông báo cho platform khi có event (lead status changed, payment received).", input: '{"event": "lead_status_changed", "lead_id": "LEAD001", "new_status": "qualified"}', output: '{"status": "received"}', interview: "Webhook vs polling? → Polling: hỏi liên tục 'có gì mới không?' (tốn resource). Webhook: được thông báo khi có event (efficient).", file: "app/webhooks/handlers.py", failure: "Invalid payload → 400 error. Handler exception → 500 but payload logged for retry." },
+  webhook_out: { title: "Webhook Sender", what: "Gửi thông báo đến hệ thống bên ngoài khi có event quan trọng.", why: "CRM/Slack/email cần biết khi agent complete action, approval created, etc.", input: '{"event_type": "action.completed", "payload": {...}}', output: "HTTP POST to configured URL", interview: "Webhook delivery guarantee? → Fire-and-forget trong demo. Production: retry queue + dead letter queue cho failed deliveries.", file: "app/webhooks/sender.py", failure: "URL unreachable → log error, don't block main flow" },
+  health: { title: "Health Check", what: "Endpoint /api/health — Docker/K8s gọi định kỳ để biết container healthy không.", why: "Auto-restart unhealthy containers → uptime 99%+. Load balancer chỉ route traffic đến healthy instances.", input: "GET /api/health", output: '{"status": "healthy"}', interview: "Health check kiểm tra gì? → DB connection, critical dependencies. Nếu DB down → unhealthy → orchestrator restart.", file: "app/api/routes.py", failure: "Unhealthy → Docker restarts container" },
+  feedback: { title: "Feedback Loop", what: "Human reviewer flag AI output sai → hệ thống ghi lại → cải thiện prompt/model.", why: "AI không hoàn hảo. Feedback loop = cách duy nhất để liên tục cải thiện sau deployment.", input: '{"run_id": "run_123", "feedback_type": "incorrect", "comment": "Wrong student data"}', output: "Feedback logged for analysis", interview: "Làm sao cải thiện AI sau deploy? → Feedback loop: human flag errors → analyze patterns → improve prompts → re-evaluate → deploy.", file: "app/monitoring/feedback.py", failure: "Feedback write fails → log to file, never block user" }
+};
+
+function showDetail(key) {
+  const comp = COMPONENTS[key];
+  if (!comp) return;
+
+  document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+
+  const panel = document.getElementById('detail-panel');
+  panel.classList.remove('hidden');
+
+  document.getElementById('detail-title').textContent = comp.title;
+  document.getElementById('detail-content').innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-section">
+        <h4>What it does</h4>
+        <p class="text-sm">${comp.what}</p>
+      </div>
+      <div class="detail-section">
+        <h4>Why it exists</h4>
+        <p class="text-sm">${comp.why}</p>
+      </div>
+      <div class="detail-section">
+        <h4>Input example</h4>
+        <pre class="step-json">${comp.input}</pre>
+      </div>
+      <div class="detail-section">
+        <h4>Output example</h4>
+        <pre class="step-json">${comp.output}</pre>
+      </div>
+      <div class="detail-section" style="grid-column: 1 / -1; background: var(--accent-bg);">
+        <h4 style="color: var(--accent);">Interview Question</h4>
+        <p class="text-sm">${comp.interview}</p>
+      </div>
+      <div class="detail-section">
+        <h4>Source file</h4>
+        <code class="mono text-xs">${comp.file}</code>
+      </div>
+      <div class="detail-section">
+        <h4>Common failure</h4>
+        <p class="text-sm">${comp.failure}</p>
+      </div>
+    </div>`;
+
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+{% endblock %}

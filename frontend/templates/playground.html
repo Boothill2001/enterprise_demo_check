@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% set active_page = "playground" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Agent Playground</div>
+    <div class="page-subtitle">Run AI agent queries and inspect every execution step</div>
+  </div>
+</div>
+
+<div class="page-body">
+  <!-- Stats Bar -->
+  <div class="stats-row" id="run-stats" style="display:none">
+    <div class="stat-tile">
+      <div class="stat-label">Trace ID</div>
+      <div class="stat-value accent text-sm mono" id="stat-trace" style="font-size: var(--text-sm)">—</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Intent</div>
+      <div class="stat-value info" id="stat-intent" style="font-size: var(--text-lg)">—</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Risk Level</div>
+      <div class="stat-value" id="stat-risk" style="font-size: var(--text-lg)">—</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Latency</div>
+      <div class="stat-value accent" id="stat-latency" style="font-size: var(--text-lg)">—</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Est. Cost</div>
+      <div class="stat-value" id="stat-cost" style="font-size: var(--text-lg)">—</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Status</div>
+      <div id="stat-status">—</div>
+    </div>
+  </div>
+
+  <!-- Main layout: form + timeline -->
+  <div style="display:grid; grid-template-columns: 340px 1fr; gap: var(--space-xl); margin-top: var(--space-lg); align-items: start;">
+
+    <!-- Left: Query Form -->
+    <div class="card" style="position: sticky; top: var(--space-lg);">
+      <div class="card-header">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Run Agent
+      </div>
+      <div class="card-body flex flex-col gap-md">
+        <div class="form-group">
+          <label class="form-label">Query</label>
+          <textarea class="form-textarea" id="query-input" rows="3"
+            placeholder="Kiểm tra tại sao student Nguyen An không có update 7 ngày">Kiểm tra tại sao student Nguyen An không có update 7 ngày và đề xuất hành động</textarea>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm);">
+          <div class="form-group">
+            <label class="form-label">User Role</label>
+            <select class="form-select" id="role-select">
+              <option value="support">Support</option>
+              <option value="mentor">Mentor</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Student ID</label>
+            <input class="form-input" id="student-input" value="STU001" placeholder="STU001">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm);">
+          <div class="form-group">
+            <label class="form-label">User ID</label>
+            <input class="form-input" id="user-input" value="user_001">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Org ID</label>
+            <input class="form-input" id="org-input" value="org_001">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Failure Simulation</label>
+          <select class="form-select" id="failure-select">
+            <option value="none">None (normal flow)</option>
+            <option value="tool_timeout">Tool Timeout</option>
+            <option value="permission_denied">Permission Denied</option>
+            <option value="invalid_student">Invalid Student ID</option>
+            <option value="circuit_breaker">Circuit Breaker Open</option>
+            <option value="malformed_args">Malformed Tool Args</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary w-full" id="run-btn" onclick="runAgent()">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Run Agent
+        </button>
+
+        <!-- Quick scenario buttons -->
+        <div class="text-xs text-secondary" style="margin-top: var(--space-xs);">Quick scenarios:</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+          <button class="btn btn-secondary btn-sm" onclick="loadScenario('investigation')">Progress Check</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadScenario('lead_scoring')">Lead Scoring</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadScenario('support_qa')">Support QA</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadScenario('report')">Weekly Report</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadScenario('action')">Send Message</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Execution Timeline -->
+    <div>
+      <!-- Empty state -->
+      <div id="empty-state" class="card" style="padding: var(--space-2xl); text-align: center;">
+        <svg viewBox="0 0 24 24" width="40" height="40" stroke="var(--text-tertiary)" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto var(--space-md);">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        <div style="font-size: var(--text-lg); font-weight: 600; color: var(--text-secondary);">Ready to run</div>
+        <div class="text-sm text-secondary" style="margin-top: var(--space-xs); max-width: 400px; margin-left: auto; margin-right: auto;">
+          Enter a query and click Run Agent. Each execution step will appear in real-time as the agent processes your request.
+        </div>
+      </div>
+
+      <!-- Timeline container -->
+      <div id="timeline" class="step-timeline hidden"></div>
+
+      <!-- Final result -->
+      <div id="result-container" class="hidden"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SCENARIOS = {
+  investigation: {
+    query: "Kiểm tra tại sao student Nguyen An không có update 7 ngày và đề xuất hành động",
+    student_id: "STU001", role: "support", failure: "none"
+  },
+  lead_scoring: {
+    query: "Score lead Tran B dựa trên inquiry data và đề xuất follow-up",
+    student_id: "", role: "support", failure: "none"
+  },
+  support_qa: {
+    query: "Đánh giá chất lượng support cho ticket T001",
+    student_id: "", role: "manager", failure: "none"
+  },
+  report: {
+    query: "Generate weekly ops report cho team Support",
+    student_id: "", role: "manager", failure: "none"
+  },
+  action: {
+    query: "Gửi tin nhắn cho phụ huynh student Nguyen An về tiến độ học tập",
+    student_id: "STU001", role: "support", failure: "none"
+  }
+};
+
+function loadScenario(key) {
+  const s = SCENARIOS[key];
+  document.getElementById('query-input').value = s.query;
+  document.getElementById('student-input').value = s.student_id;
+  document.getElementById('role-select').value = s.role;
+  document.getElementById('failure-select').value = s.failure;
+}
+
+let isRunning = false;
+
+async function runAgent() {
+  if (isRunning) return;
+  isRunning = true;
+
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Running...';
+
+  const timeline = document.getElementById('timeline');
+  const emptyState = document.getElementById('empty-state');
+  const resultContainer = document.getElementById('result-container');
+  const statsRow = document.getElementById('run-stats');
+
+  timeline.innerHTML = '';
+  timeline.classList.remove('hidden');
+  emptyState.classList.add('hidden');
+  resultContainer.classList.add('hidden');
+  resultContainer.innerHTML = '';
+  statsRow.style.display = '';
+
+  // Reset stats
+  document.getElementById('stat-trace').textContent = '...';
+  document.getElementById('stat-intent').textContent = '...';
+  document.getElementById('stat-risk').textContent = '...';
+  document.getElementById('stat-latency').textContent = '...';
+  document.getElementById('stat-cost').textContent = '...';
+  document.getElementById('stat-status').innerHTML = '<span class="badge badge-info">Running</span>';
+
+  const payload = {
+    query: document.getElementById('query-input').value,
+    user_role: document.getElementById('role-select').value,
+    user_id: document.getElementById('user-input').value,
+    org_id: document.getElementById('org-input').value,
+    student_id: document.getElementById('student-input').value || null,
+    simulate_failure: document.getElementById('failure-select').value
+  };
+
+  try {
+    const res = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.detail || 'Request failed');
+      return;
+    }
+
+    // Update stats
+    document.getElementById('stat-trace').textContent = data.trace_id || '—';
+    document.getElementById('stat-intent').textContent = data.intent || '—';
+
+    const risk = data.risk_level || '—';
+    const riskEl = document.getElementById('stat-risk');
+    riskEl.textContent = risk;
+    riskEl.className = 'stat-value ' + (risk === 'high' ? 'error' : risk === 'medium' ? 'warning' : 'success');
+
+    document.getElementById('stat-latency').textContent = (data.total_latency_ms || 0).toFixed(0) + 'ms';
+    document.getElementById('stat-cost').textContent = '$' + (data.estimated_cost_usd || 0).toFixed(4);
+
+    const statusBadge = data.status === 'completed' ? 'success' :
+                        data.status === 'failed' ? 'error' :
+                        data.status === 'pending_approval' ? 'pending' : 'info';
+    document.getElementById('stat-status').innerHTML =
+      `<span class="badge badge-${statusBadge}">${data.status}</span>`;
+
+    // Render step timeline
+    if (data.events && data.events.length > 0) {
+      data.events.forEach((event, i) => {
+        setTimeout(() => {
+          addStepCard(event, i + 1);
+        }, i * 120);
+      });
+    }
+
+    // Show final result after timeline
+    const resultDelay = (data.events ? data.events.length : 0) * 120 + 200;
+    setTimeout(() => {
+      if (data.final_answer) {
+        resultContainer.innerHTML = `
+          <div class="result-card animate-in">
+            <h3>Final Response</h3>
+            <p>${escapeHtml(data.final_answer)}</p>
+          </div>`;
+        resultContainer.classList.remove('hidden');
+      }
+
+      if (data.approval_required && data.approval_id) {
+        resultContainer.innerHTML += `
+          <div class="card animate-in" style="margin-top: var(--space-md); border-color: var(--status-warning);">
+            <div class="card-body flex items-center gap-md">
+              <span class="badge badge-warning">Pending Approval</span>
+              <span class="text-sm">Action requires human approval</span>
+              <div style="margin-left: auto; display: flex; gap: var(--space-sm);">
+                <button class="btn btn-success btn-sm" onclick="approveAction('${data.approval_id}')">Approve</button>
+                <button class="btn btn-danger btn-sm" onclick="rejectAction('${data.approval_id}')">Reject</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }, resultDelay);
+
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    isRunning = false;
+    btn.disabled = false;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Agent`;
+  }
+}
+
+function addStepCard(event, num) {
+  const timeline = document.getElementById('timeline');
+  const statusClass = event.status === 'completed' ? 'step-completed' :
+                      event.status === 'failed' ? 'step-failed' :
+                      event.status === 'waiting_approval' ? 'step-waiting' : 'step-running';
+
+  const inputJson = JSON.stringify(event.input || event.input_data || {}, null, 2);
+  const outputJson = JSON.stringify(event.output || event.output_data || {}, null, 2);
+
+  const card = document.createElement('div');
+  card.className = `step-card ${statusClass} animate-in`;
+  card.innerHTML = `
+    <div class="step-header" onclick="this.parentElement.classList.toggle('expanded')">
+      <div class="step-number">${num}</div>
+      <div class="step-name">${escapeHtml(event.step_name || event.step_id)}</div>
+      ${event.error ? '<span class="badge badge-error">Error</span>' : ''}
+      <div class="step-latency">${(event.latency_ms || 0).toFixed(0)}ms</div>
+      <svg class="step-expand-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="step-details">
+      ${event.explanation ? `<div class="step-explanation">${escapeHtml(event.explanation)}</div>` : ''}
+      ${event.error ? `<div class="step-explanation" style="color:var(--status-error);">Error: ${escapeHtml(event.error)}</div>` : ''}
+      ${event.retry_count > 0 ? `<div class="text-xs" style="color:var(--status-warning);">Retries: ${event.retry_count}</div>` : ''}
+      <div class="json-label">Input</div>
+      <pre class="step-json">${escapeHtml(inputJson)}</pre>
+      <div class="json-label">Output</div>
+      <pre class="step-json">${escapeHtml(outputJson)}</pre>
+    </div>`;
+  timeline.appendChild(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showError(msg) {
+  const resultContainer = document.getElementById('result-container');
+  resultContainer.innerHTML = `
+    <div class="card animate-in" style="border-color: var(--status-error);">
+      <div class="card-body">
+        <div style="color: var(--status-error); font-weight: 600;">Error</div>
+        <div class="text-sm text-secondary" style="margin-top: var(--space-xs);">${escapeHtml(msg)}</div>
+      </div>
+    </div>`;
+  resultContainer.classList.remove('hidden');
+  document.getElementById('stat-status').innerHTML = '<span class="badge badge-error">Failed</span>';
+}
+
+async function approveAction(approvalId) {
+  const res = await fetch(`/api/approvals/${approvalId}/approve`, { method: 'POST' });
+  if (res.ok) {
+    alert('Action approved!');
+    location.reload();
+  }
+}
+
+async function rejectAction(approvalId) {
+  const res = await fetch(`/api/approvals/${approvalId}/reject`, { method: 'POST' });
+  if (res.ok) {
+    alert('Action rejected.');
+    location.reload();
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

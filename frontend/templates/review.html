@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% set active_page = "review" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Human Review Queue</div>
+    <div class="page-subtitle">Approve or reject AI-proposed actions before execution</div>
+  </div>
+  <button class="btn btn-secondary btn-sm" onclick="loadApprovals()">
+    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+    Refresh
+  </button>
+</div>
+
+<div class="page-body">
+  <div id="approvals-list" class="flex flex-col gap-md">
+    <div style="text-align: center; padding: var(--space-2xl); color: var(--text-tertiary);">
+      Loading approvals...
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadApprovals() {
+  const container = document.getElementById('approvals-list');
+
+  try {
+    const res = await fetch('/api/approvals');
+    const data = await res.json();
+
+    if (data.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: var(--space-2xl);">
+          <svg viewBox="0 0 24 24" width="40" height="40" stroke="var(--text-tertiary)" fill="none" stroke-width="1.2" style="margin: 0 auto var(--space-md);"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          <div style="font-size: var(--text-lg); font-weight: 600; color: var(--text-secondary);">All clear</div>
+          <div class="text-sm text-secondary">No actions pending approval</div>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = data.map(item => `
+      <div class="card animate-in">
+        <div class="card-header justify-between">
+          <div class="flex items-center gap-sm">
+            <span class="badge badge-${item.risk_level === 'high' ? 'error' : 'warning'}">${item.risk_level} risk</span>
+            <span class="mono text-xs">${item.approval_id}</span>
+          </div>
+          <span class="badge badge-pending">${item.status}</span>
+        </div>
+        <div class="card-body">
+          <div class="flex flex-col gap-md">
+            <div>
+              <div class="form-label">Original Query</div>
+              <div class="text-sm" style="margin-top: 2px;">${escapeHtml(item.query)}</div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md);">
+              <div>
+                <div class="form-label">User</div>
+                <div class="text-sm">${escapeHtml(item.user_id)} (${item.user_role})</div>
+              </div>
+              <div>
+                <div class="form-label">Reason for Approval</div>
+                <div class="text-sm">${escapeHtml(item.reason)}</div>
+              </div>
+            </div>
+            <div>
+              <div class="form-label">Proposed Action</div>
+              <pre class="step-json">${JSON.stringify(item.proposed_action, null, 2)}</pre>
+            </div>
+            ${item.evidence && item.evidence.length > 0 ? `
+            <div>
+              <div class="form-label">Evidence</div>
+              <pre class="step-json">${JSON.stringify(item.evidence, null, 2)}</pre>
+            </div>` : ''}
+            <div style="display: flex; gap: var(--space-sm); justify-content: flex-end; padding-top: var(--space-sm); border-top: 1px solid var(--border-subtle);">
+              <button class="btn btn-danger btn-sm" onclick="rejectApproval('${item.approval_id}')">
+                Reject
+              </button>
+              <button class="btn btn-success" onclick="approveApproval('${item.approval_id}')">
+                Approve Action
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) {
+    container.innerHTML = `<div class="text-sm" style="color: var(--status-error);">Failed to load: ${e.message}</div>`;
+  }
+}
+
+async function approveApproval(id) {
+  await fetch(`/api/approvals/${id}/approve`, { method: 'POST' });
+  loadApprovals();
+}
+
+async function rejectApproval(id) {
+  await fetch(`/api/approvals/${id}/reject`, { method: 'POST' });
+  loadApprovals();
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+loadApprovals();
+</script>
+{% endblock %}

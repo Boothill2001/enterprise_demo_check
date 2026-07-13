@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% set active_page = "runs" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Runs &amp; Audit</div>
+    <div class="page-subtitle">View past agent runs, audit logs, and monitoring metrics</div>
+  </div>
+  <button class="btn btn-secondary btn-sm" onclick="loadData()">
+    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+    Refresh
+  </button>
+</div>
+
+<div class="page-body">
+  <!-- Metrics summary -->
+  <div class="stats-row" id="metrics-row">
+    <div class="stat-tile"><div class="stat-label">Total Runs</div><div class="stat-value accent" id="m-total">0</div></div>
+    <div class="stat-tile"><div class="stat-label">Success Rate</div><div class="stat-value success" id="m-success">—</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Latency</div><div class="stat-value accent" id="m-latency">—</div></div>
+    <div class="stat-tile"><div class="stat-label">P95 Latency</div><div class="stat-value warning" id="m-p95">—</div></div>
+    <div class="stat-tile"><div class="stat-label">Error Rate</div><div class="stat-value error" id="m-error">—</div></div>
+    <div class="stat-tile"><div class="stat-label">Approval Rate</div><div class="stat-value info" id="m-approval">—</div></div>
+  </div>
+
+  <!-- Runs table -->
+  <div class="card mt-lg">
+    <div class="card-header">
+      <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+      Recent Runs
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Run ID</th>
+            <th>User</th>
+            <th>Role</th>
+            <th>Intent</th>
+            <th>Risk</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>Cost</th>
+            <th>Time</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="runs-tbody">
+          <tr><td colspan="10" style="text-align: center; padding: var(--space-xl); color: var(--text-tertiary);">Loading runs...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div id="detail-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Run Detail</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body">Loading...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadData() {
+  loadMetrics();
+  loadRuns();
+}
+
+async function loadMetrics() {
+  try {
+    const res = await fetch('/api/metrics');
+    const m = await res.json();
+    document.getElementById('m-total').textContent = m.total_runs;
+    document.getElementById('m-success').textContent = (m.success_rate * 100).toFixed(1) + '%';
+    document.getElementById('m-latency').textContent = m.avg_latency_ms.toFixed(0) + 'ms';
+    document.getElementById('m-p95').textContent = m.p50_latency_ms.toFixed(0) + 'ms';
+    document.getElementById('m-error').textContent = (m.error_rate * 100).toFixed(1) + '%';
+    document.getElementById('m-approval').textContent = (m.approval_rate * 100).toFixed(1) + '%';
+  } catch(e) {}
+}
+
+async function loadRuns() {
+  const tbody = document.getElementById('runs-tbody');
+  try {
+    const res = await fetch('/api/runs');
+    const runs = await res.json();
+    if (runs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:var(--space-xl);color:var(--text-tertiary);">No runs yet. Go to Playground to run the agent.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = runs.map(r => {
+      const riskBadge = r.risk_level === 'high' ? 'error' : r.risk_level === 'medium' ? 'warning' : 'success';
+      const statusBadge = r.status === 'completed' ? 'success' : r.status === 'failed' ? 'error' : 'pending';
+      return `<tr>
+        <td class="mono">${r.run_id}</td>
+        <td>${r.user_id || '—'}</td>
+        <td><span class="badge badge-accent">${r.user_role || '—'}</span></td>
+        <td>${r.intent || '—'}</td>
+        <td><span class="badge badge-${riskBadge}">${r.risk_level || '—'}</span></td>
+        <td><span class="badge badge-${statusBadge}">${r.status}</span></td>
+        <td class="mono">${(r.total_latency_ms || 0).toFixed(0)}ms</td>
+        <td class="mono">$${(r.estimated_cost_usd || 0).toFixed(4)}</td>
+        <td class="text-xs text-secondary">${r.created_at || '—'}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="showDetail('${r.run_id}')">Detail</button></td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="10" style="color:var(--status-error);">Failed to load runs</td></tr>`;
+  }
+}
+
+async function showDetail(runId) {
+  document.getElementById('detail-modal').classList.remove('hidden');
+  const body = document.getElementById('modal-body');
+  body.innerHTML = 'Loading...';
+  try {
+    const res = await fetch(`/api/runs/${runId}`);
+    const detail = await res.json();
+    body.innerHTML = `
+      <div class="flex flex-col gap-md">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap: var(--space-md);">
+          <div><span class="form-label">Run ID</span><div class="mono text-sm">${detail.run_id}</div></div>
+          <div><span class="form-label">Trace ID</span><div class="mono text-sm">${detail.trace_id || '—'}</div></div>
+          <div><span class="form-label">Query</span><div class="text-sm">${escapeHtml(detail.query)}</div></div>
+          <div><span class="form-label">Status</span><div><span class="badge badge-${detail.status==='completed'?'success':'error'}">${detail.status}</span></div></div>
+        </div>
+        <div>
+          <span class="form-label">Final Answer</span>
+          <div class="text-sm" style="margin-top:4px; line-height:1.6;">${escapeHtml(detail.final_answer)}</div>
+        </div>
+        <div>
+          <span class="form-label">Full Audit Log</span>
+          <pre class="step-json">${JSON.stringify(detail, null, 2)}</pre>
+        </div>
+      </div>`;
+  } catch(e) {
+    body.innerHTML = `<div style="color:var(--status-error);">Failed to load detail: ${e.message}</div>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById('detail-modal').classList.add('hidden');
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+loadData();
+</script>
+{% endblock %}
